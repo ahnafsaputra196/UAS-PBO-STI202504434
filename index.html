@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Perpustakaan</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font:16px/1.5 system-ui,sans-serif;background:#eef3f1;color:#16302b}
+header{background:#16463c;color:#fff;padding:24px 16px}
+header div,main{max-width:760px;margin:auto}
+h1{margin:0;font:700 2rem Georgia,serif}
+header p{margin:4px 0 0}
+main{padding:16px}
+form{display:grid;grid-template-columns:1fr 1fr;gap:12px;background:#fff;padding:16px;border-radius:8px}
+h2{font:700 1.25rem Georgia,serif;margin:0;grid-column:1/-1}
+input{display:block;width:100%;padding:8px;font:inherit;border:1px solid #9bb3ac;border-radius:4px}
+button{font:inherit;padding:8px 14px;border:1px solid #16463c;border-radius:4px;background:#16463c;color:#fff;cursor:pointer}
+button.lain{background:#fff;color:#16463c}
+.penuh{grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap}
+#cari{margin:20px 0 8px}
+#pesan{min-height:1.5em;margin:8px 0}
+ul{list-style:none;padding:0}
+li{display:flex;gap:8px;align-items:center;flex-wrap:wrap;background:#fff;border-left:8px solid #d9a521;padding:12px;margin-bottom:8px}
+li div{flex:1;min-width:180px}
+@media(max-width:520px){form{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header><div>
+<h1>Perpustakaan</h1>
+<p>Ahnaf Rafi Candra Saputra, STI202504434</p>
+</div></header>
+<main>
+<form id="form">
+<h2 id="judulForm">Tambah buku</h2>
+<label>Judul<input id="judul" required></label>
+<label>Penulis<input id="penulis" required></label>
+<label>Tahun terbit<input id="tahun" type="number" min="1000" max="2100" required></label>
+<label>Stok<input id="stok" type="number" min="0" required></label>
+<div class="penuh"><button>Simpan buku</button><button type="button" class="lain" id="batal">Kosongkan</button></div>
+</form>
+<p id="pesan" role="status"></p>
+<input id="cari" type="search" placeholder="Cari judul atau penulis" aria-label="Cari buku">
+<ul id="daftar"></ul>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const kolom = ['judul','penulis','tahun','stok'];
+let buku = [], idUbah = null;
+
+async function api(url, method = 'GET', data) {
+  const r = await fetch(url, {method, headers: {'Content-Type':'application/json'}, body: data && JSON.stringify(data)});
+  if (!r.ok) throw new Error('Gagal (kode ' + r.status + '). Periksa isian lalu coba lagi.');
+  return r.json();
+}
+function tombol(teks, aksi) {
+  const b = document.createElement('button');
+  b.textContent = teks; b.className = 'lain'; b.onclick = aksi;
+  return b;
+}
+function tampil() {
+  const q = $('cari').value.toLowerCase();
+  const hasil = buku.filter(b => (b.judul + ' ' + b.penulis).toLowerCase().includes(q));
+  $('daftar').replaceChildren(...hasil.map(b => {
+    const li = document.createElement('li'), d = document.createElement('div'), j = document.createElement('strong'), k = document.createElement('div');
+    j.textContent = b.judul;
+    k.textContent = `${b.penulis}, ${b.tahun}. Stok: ${b.stok}`;
+    d.append(j, k);
+    li.append(d, tombol('Ubah', () => isi(b)), tombol('Hapus', () => hapus(b)));
+    return li;
+  }));
+  if (!hasil.length) $('daftar').textContent = buku.length ? 'Buku tidak ditemukan.' : 'Belum ada buku. Tambahkan lewat form di atas.';
+}
+async function muat() { buku = await api('/buku'); tampil(); }
+function isi(b) {
+  idUbah = b.id;
+  kolom.forEach(k => $(k).value = b[k]);
+  $('judulForm').textContent = 'Ubah buku'; $('batal').textContent = 'Batal';
+  $('judul').focus();
+}
+function reset() {
+  idUbah = null; $('form').reset();
+  $('judulForm').textContent = 'Tambah buku'; $('batal').textContent = 'Kosongkan';
+}
+async function hapus(b) {
+  if (!confirm(`Hapus "${b.judul}"?`)) return;
+  try { await api('/buku/' + b.id, 'DELETE'); if (idUbah === b.id) reset(); await muat(); $('pesan').textContent = 'Buku dihapus.'; }
+  catch (e) { $('pesan').textContent = e.message; }
+}
+$('form').onsubmit = async e => {
+  e.preventDefault();
+  const data = Object.fromEntries(kolom.map(k => [k, $(k).value]));
+  try {
+    await api(idUbah ? '/buku/' + idUbah : '/buku', idUbah ? 'PUT' : 'POST', data);
+    reset(); await muat(); $('pesan').textContent = 'Buku disimpan.';
+  } catch (err) { $('pesan').textContent = err.message; }
+};
+$('batal').onclick = reset;
+$('cari').oninput = tampil;
+muat().catch(e => $('pesan').textContent = e.message);
+</script>
+</body>
+</html>
